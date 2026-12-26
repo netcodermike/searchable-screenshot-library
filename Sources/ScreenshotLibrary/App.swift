@@ -4,6 +4,13 @@ import AppKit
 import CryptoKit
 import UniformTypeIdentifiers
 
+func matchesShot(_ name: String, _ text: String, _ query: String) -> Bool {
+    let content = name + " " + text
+    return query.split(whereSeparator: { $0.isWhitespace }).allSatisfy {
+        content.localizedCaseInsensitiveContains(String($0))
+    }
+}
+
 struct Shot: Codable, Identifiable {
     var id: String
     var name: String
@@ -18,7 +25,7 @@ struct Shot: Codable, Identifiable {
     @Published var query = ""
     @Published var topic = "All"
     let root: URL
-    var filtered: [Shot] { shots.filter { (topic == "All" || $0.topic == topic) && (query.isEmpty || ($0.name+" "+$0.text).localizedCaseInsensitiveContains(query)) } }
+    var filtered: [Shot] { shots.filter { (topic == "All" || $0.topic == topic) && matchesShot($0.name, $0.text, query) } }
     init() {
         root = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("NetCoderMikeScreenshotLibrary", isDirectory: true)
         do {
@@ -74,7 +81,7 @@ struct ContentView: View {
             VStack(alignment: .leading) {
                 Text("Screenshot Library").font(.largeTitle.bold())
                 Button(library.busy ? "Importing…" : "Import screenshots", action: library.pick).disabled(library.busy)
-                TextField("Search recognized text", text: $library.query)
+                TextField("Search filename and text by words", text: $library.query)
                 Picker("Topic", selection: $library.topic) { ForEach(["All", "Code", "Receipts", "Travel", "General"], id: \.self) { Text($0) } }
                 List(library.filtered) { shot in
                     Button { selected = shot } label: { VStack(alignment: .leading) { Text(shot.name).bold(); Text(shot.topic).font(.caption) } }.buttonStyle(.plain)
@@ -95,4 +102,12 @@ struct ContentView: View {
         }.frame(minWidth: 950, minHeight: 650)
     }
 }
-@main struct ScreenshotLibraryApp: App { var body: some Scene { WindowGroup { ContentView() } } }
+@main struct ScreenshotLibraryApp: App {
+    init() {
+        if CommandLine.arguments.contains("--self-test") {
+            precondition(matchesShot("Train.png", "Ticket fare", "fare TRAIN"))
+            precondition(!matchesShot("Train.png", "Fare", "fare bus"))
+            exit(0)
+        }
+    }
+    var body: some Scene { WindowGroup { ContentView() } } }

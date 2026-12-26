@@ -12,3 +12,4 @@ jobs:
       - name: Build and check
         run: |
           swift build -c release
+          .build/release/ScreenshotLibrary --self-test
